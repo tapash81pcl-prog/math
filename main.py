@@ -92,9 +92,44 @@ def clear_db():
 def main(page: ft.Page):
     init_db()
     page.title = "Math Practice Pro"
+    page.window.icon = "icon.png"
     page.vertical_alignment = ft.MainAxisAlignment.CENTER
     page.horizontal_alignment = ft.CrossAxisAlignment.CENTER
-    page.bgcolor = "#F5F7FA"
+    page.bgcolor = "#FFFFFF"
+
+    def bg_wrap(content):
+        """Wrap page content in a clean white background."""
+        return ft.Container(
+            content=content,
+            expand=True,
+            alignment=ft.Alignment(0, 0),
+            bgcolor="#FFFFFF",
+        )
+
+    def bold_button(text, on_click, width=260, height=50, bgcolor="#FF6A00", color="#FFFFFF", outlined=False):
+        text_ctrl = ft.Text(text, weight=ft.FontWeight.BOLD, size=17, color=color)
+        if outlined:
+            return ft.OutlinedButton(
+                content=text_ctrl,
+                on_click=on_click,
+                width=width,
+                height=height,
+                style=ft.ButtonStyle(
+                    side=ft.BorderSide(2, color),
+                    shape=ft.RoundedRectangleBorder(radius=12),
+                ),
+            )
+        return ft.Button(
+            content=text_ctrl,
+            on_click=on_click,
+            width=width,
+            height=height,
+            style=ft.ButtonStyle(
+                bgcolor=bgcolor,
+                shape=ft.RoundedRectangleBorder(radius=12),
+                elevation=6,
+            ),
+        )
 
     state = {
         "mode": None,
@@ -105,6 +140,9 @@ def main(page: ft.Page):
         "correct_answer": 0,
         "score": 0,
         "start_time": 0,
+        "streak": 0,
+        "total_time": 0.0,
+        "attempts": 0,
     }
 
     def generate_problem():
@@ -123,18 +161,40 @@ def main(page: ft.Page):
             state["correct_quotient"] = state["num1"] // state["num2"]
             state["correct_remainder"] = state["num1"] % state["num2"]
 
+    def mode_tile(icon, label, on_click, bgcolor, text_color):
+        return ft.Container(
+            content=ft.Column(
+                [
+                    ft.Icon(icon, size=32, color=text_color),
+                    ft.Text(label, weight=ft.FontWeight.BOLD, size=15, color=text_color),
+                ],
+                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                spacing=8,
+            ),
+            width=120,
+            height=110,
+            bgcolor=bgcolor,
+            border_radius=16,
+            alignment=ft.Alignment(0, 0),
+            on_click=on_click,
+            ink=True,
+        )
+
     def show_home(e=None):
         state["mode"] = None
         state["score"] = 0
+        state["streak"] = 0
+        state["total_time"] = 0.0
+        state["attempts"] = 0
         page.clean()
 
         header = ft.Container(
             content=ft.Column(
                 [
-                    ft.Icon(ft.Icons.CALCULATE, size=50, color="#3F51B5"),
+                    ft.Icon(ft.Icons.CALCULATE, size=56, color="#7B2FF7"),
                     ft.Text(
                         "Math Practice Pro",
-                        size=24,
+                        size=30,
                         weight=ft.FontWeight.BOLD,
                         color="#1A237E",
                     ),
@@ -142,37 +202,38 @@ def main(page: ft.Page):
                 ],
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
             ),
-            padding=20,
+            padding=ft.Padding(20, 50, 20, 10),
         )
 
-        btn_mul = ft.Button(
-            content=ft.Text("Multiplication"),
-            on_click=lambda _: start_practice("multiplication"),
-            width=260,
-            height=50,
+        tile_mul = mode_tile(
+            ft.Icons.CLOSE, "Multiplication",
+            lambda _: start_practice("multiplication"),
+            bgcolor="#00E676", text_color="#00381A",
+        )
+        tile_div = mode_tile(
+            ft.Icons.PERCENT, "Division",
+            lambda _: start_practice("division"),
+            bgcolor="#40C4FF", text_color="#00263B",
         )
 
-        btn_div = ft.Button(
-            content=ft.Text("Division"),
-            on_click=lambda _: start_practice("division"),
-            width=260,
-            height=50,
+        tile_row = ft.Row(
+            [tile_mul, tile_div],
+            alignment=ft.MainAxisAlignment.CENTER,
+            spacing=16,
         )
 
-        btn_report = ft.OutlinedButton(
-            content=ft.Text("View Performance Report"),
-            on_click=lambda _: show_report(),
-            width=260,
-            height=50,
-        )
+        btn_report = bold_button("View Performance Report", lambda _: show_report(), bgcolor="#7B2FF7", color="#FFFFFF")
 
         page.add(
-            ft.Column(
-                [header, btn_mul, btn_div, btn_report],
-                alignment=ft.MainAxisAlignment.CENTER,
-                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=15,
-                expand=True,
+            bg_wrap(
+                ft.Column(
+                    [header, tile_row, btn_report],
+                    alignment=ft.MainAxisAlignment.START,
+                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                    spacing=20,
+                    scroll=ft.ScrollMode.AUTO,
+                    expand=True,
+                )
             )
         )
         page.update()
@@ -195,9 +256,9 @@ def main(page: ft.Page):
                     [
                         ft.Text(
                             f"{q_str} = ?",
-                            size=32,
+                            size=34,
                             weight=ft.FontWeight.BOLD,
-                            color="#0D47A1",
+                            color="#FFFFFF",
                             text_align=ft.TextAlign.CENTER,
                         ),
                     ],
@@ -206,8 +267,15 @@ def main(page: ft.Page):
                 ),
                 padding=20,
                 alignment=ft.Alignment(0, 0),
+                bgcolor="#F107A3",
+                border_radius=14,
+                gradient=ft.LinearGradient(
+                    begin=ft.Alignment(-1, -1),
+                    end=ft.Alignment(1, 1),
+                    colors=["#F107A3", "#7B2FF7"],
+                ),
             ),
-            elevation=5,
+            elevation=8,
         )
 
         if state["mode"] == "division":
@@ -217,7 +285,12 @@ def main(page: ft.Page):
                 width=240,
                 text_align=ft.TextAlign.CENTER,
                 text_size=18,
+                text_style=ft.TextStyle(weight=ft.FontWeight.BOLD, color="#1A237E"),
+                label_style=ft.TextStyle(weight=ft.FontWeight.BOLD, color="#7B2FF7"),
                 border_radius=10,
+                border_color="#B39DDB",
+                focused_border_color="#00C853",
+                bgcolor="#FFFFFF",
             )
             remainder_input = ft.TextField(
                 label="Vagsesh (Remainder)",
@@ -225,7 +298,12 @@ def main(page: ft.Page):
                 width=240,
                 text_align=ft.TextAlign.CENTER,
                 text_size=18,
+                text_style=ft.TextStyle(weight=ft.FontWeight.BOLD, color="#1A237E"),
+                label_style=ft.TextStyle(weight=ft.FontWeight.BOLD, color="#7B2FF7"),
                 border_radius=10,
+                border_color="#B39DDB",
+                focused_border_color="#00C853",
+                bgcolor="#FFFFFF",
             )
             input_controls = [quotient_input, remainder_input]
         else:
@@ -235,7 +313,12 @@ def main(page: ft.Page):
                 width=240,
                 text_align=ft.TextAlign.CENTER,
                 text_size=20,
+                text_style=ft.TextStyle(weight=ft.FontWeight.BOLD, color="#1A237E"),
+                label_style=ft.TextStyle(weight=ft.FontWeight.BOLD, color="#7B2FF7"),
                 border_radius=10,
+                border_color="#B39DDB",
+                focused_border_color="#00C853",
+                bgcolor="#FFFFFF",
             )
             input_controls = [answer_input]
 
@@ -271,6 +354,7 @@ def main(page: ft.Page):
                 time_comment = ""
                 if is_correct:
                     state["score"] += 1
+                    state["streak"] += 1
                     if time_taken <= 180:
                         time_comment = "Lightning Fast"
                     elif time_taken <= 240:
@@ -281,6 +365,10 @@ def main(page: ft.Page):
                         time_comment = "You are slow"
                 else:
                     time_comment = "You should practice more"
+                    state["streak"] = 0
+
+                state["attempts"] += 1
+                state["total_time"] += time_taken
 
                 record = {
                     "date": current_date,
@@ -299,101 +387,164 @@ def main(page: ft.Page):
             except ValueError:
                 pass
 
-        submit_btn = ft.Button(
-            content=ft.Text("Submit Answer"),
-            on_click=submit_answer,
-            width=240,
-            height=45,
-        )
+        submit_btn = bold_button("Submit Answer", submit_answer, width=240, height=45, bgcolor="#00C853")
 
         back_btn = ft.TextButton(
-            content=ft.Text("<- Back to Home"), on_click=show_home
+            content=ft.Text("<- Back to Home", weight=ft.FontWeight.BOLD, color="#7B2FF7"),
+            on_click=show_home,
         )
 
         page.add(
-            ft.Column(
-                [
-                    ft.Text(
-                        f"Mode: {state['mode'].capitalize()}",
-                        size=16,
-                        weight=ft.FontWeight.BOLD,
-                        color="#263238",
-                    ),
-                    question_card,
-                    *input_controls,
-                    submit_btn,
-                    back_btn,
-                ],
-                alignment=ft.MainAxisAlignment.CENTER,
-                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=12,
-                expand=True,
+            bg_wrap(
+                ft.Column(
+                    [
+                        ft.Text(
+                            f"Mode: {state['mode'].capitalize()}",
+                            size=16,
+                            weight=ft.FontWeight.BOLD,
+                            color="#37474F",
+                        ),
+                        question_card,
+                        *input_controls,
+                        submit_btn,
+                        back_btn,
+                    ],
+                    alignment=ft.MainAxisAlignment.CENTER,
+                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                    spacing=12,
+                    expand=True,
+                )
             )
         )
         page.update()
 
     def show_next_screen(status, time_taken, correct_ans_str, time_comment):
         page.clean()
-        result_color = "#2E7D32" if status == "Correct" else "#C62828"
+        is_correct = status == "Correct"
+        result_color = "#00E676" if is_correct else "#FF1744"
+        avg_time = round(state["total_time"] / state["attempts"], 1) if state["attempts"] else 0
+
+        icon_circle = ft.Container(
+            content=ft.Icon(
+                ft.Icons.CHECK if is_correct else ft.Icons.CLOSE,
+                size=32,
+                color="#FFFFFF",
+            ),
+            width=64,
+            height=64,
+            bgcolor=result_color,
+            border_radius=32,
+            alignment=ft.Alignment(0, 0),
+        )
+
+        result_text = ft.Text(
+            f"{'Correct! ' if is_correct else 'Not quite. '}{time_comment}",
+            size=18,
+            weight=ft.FontWeight.BOLD,
+            color="#FFFFFF",
+            text_align=ft.TextAlign.CENTER,
+        )
+        detail_text = ft.Text(
+            f"Sothik Uttar: {correct_ans_str}  |  Time: {time_taken}s",
+            size=13,
+            weight=ft.FontWeight.BOLD,
+            color="#FFFFFF",
+            text_align=ft.TextAlign.CENTER,
+        )
+
+        streak_badge = None
+        if state["streak"] >= 3:
+            streak_badge = ft.Container(
+                content=ft.Row(
+                    [
+                        ft.Icon(ft.Icons.LOCAL_FIRE_DEPARTMENT, size=18, color="#412402"),
+                        ft.Text(
+                            f"{state['streak']} correct in a row",
+                            size=13,
+                            weight=ft.FontWeight.BOLD,
+                            color="#412402",
+                        ),
+                    ],
+                    alignment=ft.MainAxisAlignment.CENTER,
+                    spacing=6,
+                ),
+                bgcolor="#FFD400",
+                border_radius=10,
+                padding=10,
+            )
+
+        metric_cards = ft.Row(
+            [
+                ft.Container(
+                    content=ft.Column(
+                        [
+                            ft.Text("Score", size=12, weight=ft.FontWeight.BOLD, color="#FFFFFF"),
+                            ft.Text(str(state["score"]), size=22, weight=ft.FontWeight.BOLD, color="#FFFFFF"),
+                        ],
+                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                        spacing=2,
+                    ),
+                    bgcolor="#F107A3",
+                    border_radius=10,
+                    padding=12,
+                    width=130,
+                    alignment=ft.Alignment(0, 0),
+                ),
+                ft.Container(
+                    content=ft.Column(
+                        [
+                            ft.Text("Avg time", size=12, weight=ft.FontWeight.BOLD, color="#FFFFFF"),
+                            ft.Text(f"{avg_time}s", size=22, weight=ft.FontWeight.BOLD, color="#FFFFFF"),
+                        ],
+                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                        spacing=2,
+                    ),
+                    bgcolor="#2979FF",
+                    border_radius=10,
+                    padding=12,
+                    width=130,
+                    alignment=ft.Alignment(0, 0),
+                ),
+            ],
+            alignment=ft.MainAxisAlignment.CENTER,
+            spacing=12,
+        )
+
+        card_content = [icon_circle, result_text, detail_text]
+        if streak_badge:
+            card_content.append(streak_badge)
+        card_content.append(metric_cards)
 
         summary_card = ft.Card(
             content=ft.Container(
                 content=ft.Column(
-                    [
-                        ft.Text(
-                            "Answer Recorded!",
-                            size=20,
-                            weight=ft.FontWeight.BOLD,
-                            color=result_color,
-                        ),
-                        ft.Text(
-                            f"Result: {time_comment}",
-                            size=16,
-                            weight=ft.FontWeight.BOLD,
-                            color="#3F51B5",
-                            text_align=ft.TextAlign.CENTER,
-                        ),
-                        ft.Text(
-                            f"Sothik Uttar: {correct_ans_str}",
-                            color="#37474F",
-                            weight=ft.FontWeight.BOLD,
-                        ),
-                        ft.Text(
-                            f"Time Taken: {time_taken} seconds",
-                            color="#263238",
-                            weight=ft.FontWeight.W_500,
-                        ),
-                        ft.Text(
-                            f"Current Score: {state['score']}",
-                            color="#263238",
-                            weight=ft.FontWeight.W_500,
-                        ),
-                    ],
+                    card_content,
                     horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                    spacing=8,
+                    spacing=12,
                 ),
                 padding=20,
+                bgcolor="#7B2FF7",
+                border_radius=14,
+                gradient=ft.LinearGradient(
+                    begin=ft.Alignment(-1, -1),
+                    end=ft.Alignment(1, 1),
+                    colors=["#7B2FF7", "#F107A3"],
+                ),
             )
         )
 
-        btn_next = ft.Button(
-            content=ft.Text("Next Problem"),
-            on_click=lambda _: (generate_problem(), show_quiz_screen()),
-            width=240,
-            height=45,
-        )
-
-        btn_home = ft.OutlinedButton(
-            content=ft.Text("Home"), on_click=show_home, width=240, height=45
-        )
+        btn_next = bold_button("Next Problem", lambda _: (generate_problem(), show_quiz_screen()), width=240, height=45, bgcolor="#00C853")
+        btn_home = bold_button("Home", show_home, width=240, height=45, bgcolor="#FFFFFF", color="#7B2FF7", outlined=True)
 
         page.add(
-            ft.Column(
-                [summary_card, btn_next, btn_home],
-                alignment=ft.MainAxisAlignment.CENTER,
-                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=15,
-                expand=True,
+            bg_wrap(
+                ft.Column(
+                    [summary_card, btn_next, btn_home],
+                    alignment=ft.MainAxisAlignment.CENTER,
+                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                    spacing=15,
+                    expand=True,
+                )
             )
         )
         page.update()
@@ -414,7 +565,7 @@ def main(page: ft.Page):
 
         if not history_data:
             report_list.controls.append(
-                ft.Text("Kono practice record nei!", italic=True, color="#37474F")
+                ft.Text("Kono practice record nei!", italic=True, weight=ft.FontWeight.BOLD, color="#37474F")
             )
         else:
             total_attempts = len(history_data)
@@ -430,22 +581,22 @@ def main(page: ft.Page):
                         ft.Text(
                             f"Total Solved: {total_attempts}",
                             weight=ft.FontWeight.BOLD,
-                            color="#1A237E",
+                            color="#FFFFFF",
                         ),
                         ft.Text(
                             f"Total Correct: {correct_count} / {total_attempts}",
                             weight=ft.FontWeight.BOLD,
-                            color="#2E7D32",
+                            color="#00E676",
                         ),
                         ft.Text(
                             f"Average Time: {avg_time} sec/problem",
                             weight=ft.FontWeight.BOLD,
-                            color="#3F51B5",
+                            color="#FFD400",
                         ),
                     ]
                 ),
                 padding=10,
-                bgcolor="#E8EAF6",
+                bgcolor="#F107A3",
                 border_radius=8,
             )
             report_list.controls.append(summary_header)
@@ -461,13 +612,14 @@ def main(page: ft.Page):
                                             ft.Text(
                                                 item["date"],
                                                 size=11,
-                                                color="#546E7A",
+                                                weight=ft.FontWeight.BOLD,
+                                                color="#FFD400",
                                             ),
                                             ft.Text(
                                                 item["status"],
-                                                color="#2E7D32"
+                                                color="#00E676"
                                                 if item["status"] == "Correct"
-                                                else "#C62828",
+                                                else "#FF1744",
                                                 weight=ft.FontWeight.BOLD,
                                                 size=12,
                                             ),
@@ -477,23 +629,26 @@ def main(page: ft.Page):
                                     ft.Text(
                                         f"Q: {item['question']}",
                                         weight=ft.FontWeight.BOLD,
-                                        color="#263238",
+                                        color="#FFFFFF",
                                     ),
                                     ft.Text(
                                         f"Your Ans: {item['user_ans']} | Correct: {item['correct_ans']}",
                                         size=12,
-                                        color="#37474F",
+                                        weight=ft.FontWeight.BOLD,
+                                        color="#FFFFFF",
                                     ),
                                     ft.Text(
                                         f"Comment: {item.get('comment', '')}",
                                         size=11,
                                         weight=ft.FontWeight.BOLD,
-                                        color="#0D47A1",
+                                        color="#FFD400",
                                     ),
                                 ],
                                 spacing=4,
                             ),
                             padding=10,
+                            bgcolor="#7B2FF7",
+                            border_radius=10,
                         )
                     )
                 )
@@ -502,21 +657,18 @@ def main(page: ft.Page):
             clear_db()
             show_report()
 
-        clear_btn = ft.OutlinedButton(
-            content=ft.Text("Clear Report", color="#C62828"),
-            on_click=clear_report_click,
-            width=240,
-        )
-
-        back_btn = ft.Button(content=ft.Text("<- Home"), on_click=show_home, width=240)
+        clear_btn = bold_button("Clear Report", clear_report_click, width=240, height=45, bgcolor="#FF1744")
+        back_btn = bold_button("<- Home", show_home, width=240, height=45, bgcolor="#2979FF")
 
         page.add(
-            ft.Column(
-                [title, report_list, clear_btn, back_btn],
-                alignment=ft.MainAxisAlignment.CENTER,
-                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=10,
-                expand=True,
+            bg_wrap(
+                ft.Column(
+                    [title, report_list, clear_btn, back_btn],
+                    alignment=ft.MainAxisAlignment.CENTER,
+                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                    spacing=10,
+                    expand=True,
+                )
             )
         )
         page.update()
@@ -524,4 +676,4 @@ def main(page: ft.Page):
     show_home()
 
 
-ft.run(main)
+ft.run(main, assets_dir="assets")
