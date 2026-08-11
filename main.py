@@ -6,6 +6,50 @@ import time
 import flet as ft
 
 
+def is_prime_num(n):
+    if n < 2:
+        return False
+    if n in (2, 3):
+        return True
+    if n % 2 == 0 or n % 3 == 0:
+        return False
+    i = 5
+    while i * i <= n:
+        if n % i == 0 or n % (i + 2) == 0:
+            return False
+        i += 6
+    return True
+
+
+def random_prime(low, high):
+    while True:
+        candidate = random.randint(low, high)
+        if is_prime_num(candidate):
+            return candidate
+
+
+def get_factors(n):
+    factors = []
+    i = 1
+    while i * i <= n:
+        if n % i == 0:
+            factors.append(i)
+            if i != n // i:
+                factors.append(n // i)
+        i += 1
+    return sorted(factors)
+
+
+def random_composite(low, high, max_factors=8):
+    while True:
+        candidate = random.randint(low, high)
+        if is_prime_num(candidate) or candidate < 4:
+            continue
+        factors = get_factors(candidate)
+        if 2 <= len(factors) <= max_factors:
+            return candidate, factors
+
+
 def get_db_path():
     return "math_practice.db"
 
@@ -91,7 +135,7 @@ def clear_db():
 
 def main(page: ft.Page):
     init_db()
-    page.title = "Math Practice Pro"
+    page.title = "Iham's Math"
     page.window.icon = "icon.png"
     page.vertical_alignment = ft.MainAxisAlignment.CENTER
     page.horizontal_alignment = ft.CrossAxisAlignment.CENTER
@@ -143,6 +187,10 @@ def main(page: ft.Page):
         "streak": 0,
         "total_time": 0.0,
         "attempts": 0,
+        "is_prime": False,
+        "prime_divisor": 0,
+        "prime_remainder": 0,
+        "factors": [],
     }
 
     def generate_problem():
@@ -160,6 +208,22 @@ def main(page: ft.Page):
             state["num1"] = random.randint(100, 99999)
             state["correct_quotient"] = state["num1"] // state["num2"]
             state["correct_remainder"] = state["num1"] % state["num2"]
+        elif state["mode"] == "prime":
+            if random.choice([True, False]):
+                num = random_prime(11, 9973)
+                if num % 3 == 0:
+                    divisor = 7
+                else:
+                    divisor = 3
+                state["num1"] = num
+                state["is_prime"] = True
+                state["prime_divisor"] = divisor
+                state["prime_remainder"] = num % divisor
+            else:
+                num, factors = random_composite(4, 9999)
+                state["num1"] = num
+                state["is_prime"] = False
+                state["factors"] = factors
 
     def mode_tile(icon, label, on_click, bgcolor, text_color):
         return ft.Container(
@@ -193,7 +257,7 @@ def main(page: ft.Page):
                 [
                     ft.Icon(ft.Icons.CALCULATE, size=56, color="#7B2FF7"),
                     ft.Text(
-                        "Math Practice Pro",
+                        "Iham's Math",
                         size=30,
                         weight=ft.FontWeight.BOLD,
                         color="#1A237E",
@@ -215,9 +279,19 @@ def main(page: ft.Page):
             lambda _: start_practice("division"),
             bgcolor="#40C4FF", text_color="#00263B",
         )
+        tile_prime = mode_tile(
+            ft.Icons.NUMBERS, "Prime Number",
+            lambda _: start_practice("prime"),
+            bgcolor="#FFAB40", text_color="#4A2600",
+        )
 
-        tile_row = ft.Row(
+        tile_row1 = ft.Row(
             [tile_mul, tile_div],
+            alignment=ft.MainAxisAlignment.CENTER,
+            spacing=16,
+        )
+        tile_row2 = ft.Row(
+            [tile_prime],
             alignment=ft.MainAxisAlignment.CENTER,
             spacing=16,
         )
@@ -227,7 +301,7 @@ def main(page: ft.Page):
         page.add(
             bg_wrap(
                 ft.Column(
-                    [header, tile_row, btn_report],
+                    [header, tile_row1, tile_row2, btn_report],
                     alignment=ft.MainAxisAlignment.START,
                     horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                     spacing=20,
@@ -247,21 +321,40 @@ def main(page: ft.Page):
         page.clean()
         state["start_time"] = time.time()
 
-        op_symbol = "×" if state["mode"] == "multiplication" else "÷"
-        q_str = f"{state['num1']} {op_symbol} {state['num2']}"
+        if state["mode"] == "prime":
+            q_str = str(state["num1"])
+            question_display = q_str
+            question_subtitle = "Prime naki na, select korun"
+        else:
+            op_symbol = "×" if state["mode"] == "multiplication" else "÷"
+            q_str = f"{state['num1']} {op_symbol} {state['num2']}"
+            question_display = f"{q_str} = ?"
+            question_subtitle = None
+
+        card_children = [
+            ft.Text(
+                question_display,
+                size=34,
+                weight=ft.FontWeight.BOLD,
+                color="#FFFFFF",
+                text_align=ft.TextAlign.CENTER,
+            ),
+        ]
+        if question_subtitle:
+            card_children.append(
+                ft.Text(
+                    question_subtitle,
+                    size=13,
+                    weight=ft.FontWeight.BOLD,
+                    color="#FFFFFF",
+                    text_align=ft.TextAlign.CENTER,
+                )
+            )
 
         question_card = ft.Card(
             content=ft.Container(
                 content=ft.Column(
-                    [
-                        ft.Text(
-                            f"{q_str} = ?",
-                            size=34,
-                            weight=ft.FontWeight.BOLD,
-                            color="#FFFFFF",
-                            text_align=ft.TextAlign.CENTER,
-                        ),
-                    ],
+                    card_children,
                     horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                     spacing=5,
                 ),
@@ -306,6 +399,83 @@ def main(page: ft.Page):
                 bgcolor="#FFFFFF",
             )
             input_controls = [quotient_input, remainder_input]
+        elif state["mode"] == "prime":
+            prime_status_group = ft.RadioGroup(
+                content=ft.Row(
+                    [
+                        ft.Radio(value="prime", label="Prime"),
+                        ft.Radio(value="not_prime", label="Not Prime"),
+                    ],
+                    alignment=ft.MainAxisAlignment.CENTER,
+                )
+            )
+
+            remainder_input = ft.TextField(
+                label="Vagsesh Koto?",
+                keyboard_type=ft.KeyboardType.NUMBER,
+                width=260,
+                text_align=ft.TextAlign.CENTER,
+                text_size=18,
+                text_style=ft.TextStyle(weight=ft.FontWeight.BOLD, color="#1A237E"),
+                label_style=ft.TextStyle(weight=ft.FontWeight.BOLD, color="#7B2FF7"),
+                border_radius=10,
+                border_color="#B39DDB",
+                focused_border_color="#00C853",
+                bgcolor="#FFFFFF",
+            )
+            remainder_box = ft.Container(content=remainder_input, visible=False)
+
+            factor_inputs = [
+                ft.TextField(
+                    label=f"Factor {i + 1}",
+                    keyboard_type=ft.KeyboardType.NUMBER,
+                    width=100,
+                    text_align=ft.TextAlign.CENTER,
+                    text_size=16,
+                    text_style=ft.TextStyle(weight=ft.FontWeight.BOLD, color="#1A237E"),
+                    label_style=ft.TextStyle(weight=ft.FontWeight.BOLD, color="#7B2FF7"),
+                    border_radius=10,
+                    border_color="#B39DDB",
+                    focused_border_color="#00C853",
+                    bgcolor="#FFFFFF",
+                )
+                for i in range(len(state["factors"]))
+            ]
+            factor_rows = []
+            for i in range(0, len(factor_inputs), 4):
+                factor_rows.append(
+                    ft.Row(
+                        factor_inputs[i : i + 4],
+                        alignment=ft.MainAxisAlignment.CENTER,
+                        spacing=10,
+                    )
+                )
+            factor_box = ft.Container(
+                content=ft.Column(
+                    [
+                        ft.Text(
+                            f"Shob {len(factor_inputs)}ti factor likho:",
+                            size=13,
+                            weight=ft.FontWeight.BOLD,
+                            color="#37474F",
+                            text_align=ft.TextAlign.CENTER,
+                        ),
+                        *factor_rows,
+                    ],
+                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                    spacing=8,
+                ),
+                visible=False,
+            )
+
+            def on_prime_choice_change(e):
+                remainder_box.visible = prime_status_group.value == "prime"
+                factor_box.visible = prime_status_group.value == "not_prime"
+                page.update()
+
+            prime_status_group.on_change = on_prime_choice_change
+
+            input_controls = [prime_status_group, remainder_box, factor_box]
         else:
             answer_input = ft.TextField(
                 label="Tomar answer likho",
@@ -341,6 +511,32 @@ def main(page: ft.Page):
 
                     user_ans_str = f"Vagfol: {user_q}, Vagsesh: {user_r}"
                     correct_ans_str = f"Vagfol: {state['correct_quotient']}, Vagsesh: {state['correct_remainder']}"
+                elif state["mode"] == "prime":
+                    if not prime_status_group.value:
+                        return
+                    user_choice = prime_status_group.value
+                    choice_correct = (user_choice == "prime") == state["is_prime"]
+
+                    if user_choice == "prime":
+                        if not remainder_input.value:
+                            return
+                        user_remainder = int(remainder_input.value)
+                        secondary_correct = user_remainder == state["prime_remainder"]
+                        user_ans_str = f"Prime, Vagshesh({state['prime_divisor']}): {user_remainder}"
+                    else:
+                        if not all(fi.value for fi in factor_inputs):
+                            return
+                        user_factors = sorted(int(fi.value) for fi in factor_inputs)
+                        secondary_correct = user_factors == state["factors"]
+                        user_ans_str = "Not Prime, Factors: " + ", ".join(str(f) for f in user_factors)
+
+                    is_correct = choice_correct and secondary_correct
+                    status = "Correct" if is_correct else "Incorrect"
+
+                    if state["is_prime"]:
+                        correct_ans_str = f"Prime, Vagshesh({state['prime_divisor']}): {state['prime_remainder']}"
+                    else:
+                        correct_ans_str = "Not Prime, Factors: " + ", ".join(str(f) for f in state["factors"])
                 else:
                     if not answer_input.value:
                         return
