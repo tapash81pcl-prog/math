@@ -230,6 +230,7 @@ def main(page: ft.Page):
             content=ft.Column(
                 [
                     ft.Icon(icon, size=32, color=text_color),
+                    ft.Container(height=6),
                     ft.Text(label, weight=ft.FontWeight.BOLD, size=15, color=text_color),
                 ],
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
@@ -302,7 +303,7 @@ def main(page: ft.Page):
             bg_wrap(
                 ft.Column(
                     [header, tile_row1, tile_row2, btn_report],
-                    alignment=ft.MainAxisAlignment.START,
+                    alignment=ft.MainAxisAlignment.CENTER,
                     horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                     spacing=20,
                     scroll=ft.ScrollMode.AUTO,
@@ -427,14 +428,15 @@ def main(page: ft.Page):
 
             factor_inputs = [
                 ft.TextField(
-                    label=f"Factor {i + 1}",
+                    label=f"F{i + 1}",
                     keyboard_type=ft.KeyboardType.NUMBER,
-                    width=100,
+                    width=60,
+                    content_padding=ft.Padding(4, 8, 4, 8),
                     text_align=ft.TextAlign.CENTER,
-                    text_size=16,
+                    text_size=14,
                     text_style=ft.TextStyle(weight=ft.FontWeight.BOLD, color="#1A237E"),
-                    label_style=ft.TextStyle(weight=ft.FontWeight.BOLD, color="#7B2FF7"),
-                    border_radius=10,
+                    label_style=ft.TextStyle(weight=ft.FontWeight.BOLD, size=11, color="#7B2FF7"),
+                    border_radius=8,
                     border_color="#B39DDB",
                     focused_border_color="#00C853",
                     bgcolor="#FFFFFF",
@@ -447,7 +449,8 @@ def main(page: ft.Page):
                     ft.Row(
                         factor_inputs[i : i + 4],
                         alignment=ft.MainAxisAlignment.CENTER,
-                        spacing=10,
+                        spacing=6,
+                        wrap=True,
                     )
                 )
             factor_box = ft.Container(
@@ -853,13 +856,20 @@ def main(page: ft.Page):
             clear_db()
             show_report()
 
-        clear_btn = bold_button("Clear Report", clear_report_click, width=240, height=45, bgcolor="#FF1744")
-        back_btn = bold_button("<- Home", show_home, width=240, height=45, bgcolor="#2979FF")
+        clear_btn = bold_button("Clear Report", clear_report_click, width=160, height=45, bgcolor="#FF1744")
+        back_btn = bold_button("<- Home", show_home, width=160, height=45, bgcolor="#2979FF")
+
+        report_buttons_row = ft.Row(
+            [clear_btn, back_btn],
+            alignment=ft.MainAxisAlignment.CENTER,
+            spacing=12,
+            wrap=True,
+        )
 
         page.add(
             bg_wrap(
                 ft.Column(
-                    [title, report_list, clear_btn, back_btn],
+                    [title, report_list, report_buttons_row],
                     alignment=ft.MainAxisAlignment.CENTER,
                     horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                     spacing=10,
