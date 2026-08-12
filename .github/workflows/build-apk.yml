@@ -42,7 +42,7 @@ jobs:
           pip install -r requirements.txt
 
       - name: Build APK
-        run: flet build apk --verbose -y
+        run: flet build apk --verbose --yes
 
       - name: Upload APK as artifact
         uses: actions/upload-artifact@v4
