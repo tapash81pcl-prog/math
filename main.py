@@ -1,9 +1,12 @@
 from datetime import datetime
 import os
 import random
-import sqlite3
 import time
 import flet as ft
+import requests
+
+# PythonAnywhere-hosted API base URL (see pythonanywhere_app.py for the server code)
+API_BASE_URL = "https://saiful81.pythonanywhere.com"
 
 
 def is_prime_num(n):
@@ -50,87 +53,34 @@ def random_composite(low, high, max_factors=8):
             return candidate, factors
 
 
-def get_db_path():
-    return "math_practice.db"
-
-
 def init_db():
-    conn = sqlite3.connect(get_db_path())
-    cursor = conn.cursor()
-    cursor.execute(
-        """
-        CREATE TABLE IF NOT EXISTS history (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            date TEXT,
-            mode TEXT,
-            question TEXT,
-            user_ans TEXT,
-            correct_ans TEXT,
-            status TEXT,
-            time REAL,
-            comment TEXT
-        )
-    """
-    )
-    conn.commit()
-    conn.close()
+    # Table creation now happens on the PythonAnywhere server (pythonanywhere_app.py).
+    # Kept as a no-op so the rest of the app doesn't need to change.
+    pass
 
 
 def save_to_db(record):
-    conn = sqlite3.connect(get_db_path())
-    cursor = conn.cursor()
-    cursor.execute(
-        """
-        INSERT INTO history (date, mode, question, user_ans, correct_ans, status, time, comment)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    """,
-        (
-            record["date"],
-            record["mode"],
-            record["question"],
-            record["user_ans"],
-            record["correct_ans"],
-            record["status"],
-            record["time"],
-            record["comment"],
-        ),
-    )
-    conn.commit()
-    conn.close()
+    try:
+        requests.post(f"{API_BASE_URL}/save", json=record, timeout=10)
+    except requests.exceptions.RequestException as ex:
+        print(f"[save_to_db] Could not reach server: {ex}")
 
 
 def fetch_from_db():
-    conn = sqlite3.connect(get_db_path())
-    cursor = conn.cursor()
-    cursor.execute(
-        "SELECT date, mode, question, user_ans, correct_ans, status, time, comment FROM history ORDER BY id DESC"
-    )
-    rows = cursor.fetchall()
-    conn.close()
-
-    history_list = []
-    for row in rows:
-        history_list.append(
-            {
-                "date": row[0],
-                "mode": row[1],
-                "question": row[2],
-                "user_ans": row[3],
-                "correct_ans": row[4],
-                "status": row[5],
-                "time": row[6],
-                "comment": row[7],
-            }
-        )
-    return history_list
+    try:
+        response = requests.get(f"{API_BASE_URL}/history", timeout=10)
+        response.raise_for_status()
+        return response.json().get("history", [])
+    except requests.exceptions.RequestException as ex:
+        print(f"[fetch_from_db] Could not reach server: {ex}")
+        return []
 
 
 def clear_db():
-    conn = sqlite3.connect(get_db_path())
-    cursor = conn.cursor()
-    cursor.execute("DELETE FROM history")
-    conn.commit()
-    conn.close()
+    try:
+        requests.post(f"{API_BASE_URL}/clear", timeout=10)
+    except requests.exceptions.RequestException as ex:
+        print(f"[clear_db] Could not reach server: {ex}")
 
 
 def main(page: ft.Page):
@@ -141,13 +91,14 @@ def main(page: ft.Page):
     page.horizontal_alignment = ft.CrossAxisAlignment.CENTER
     page.bgcolor = "#FFFFFF"
 
-    def bg_wrap(content):
+    def bg_wrap(content, padding=None):
         """Wrap page content in a clean white background."""
         return ft.Container(
             content=content,
             expand=True,
             alignment=ft.Alignment(0, 0),
             bgcolor="#FFFFFF",
+            padding=padding,
         )
 
     def bold_button(text, on_click, width=260, height=50, bgcolor="#FF6A00", color="#FFFFFF", outlined=False):
@@ -760,7 +711,7 @@ def main(page: ft.Page):
             text_align=ft.TextAlign.CENTER,
         )
 
-        report_list = ft.ListView(expand=1, spacing=10, padding=10, height=320)
+        report_list = ft.ListView(expand=1, spacing=10, padding=10, height=280)
 
         if not history_data:
             report_list.controls.append(
@@ -867,14 +818,18 @@ def main(page: ft.Page):
         )
 
         page.add(
-            bg_wrap(
-                ft.Column(
-                    [title, report_list, report_buttons_row],
-                    alignment=ft.MainAxisAlignment.CENTER,
-                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                    spacing=10,
-                    expand=True,
-                )
+            ft.SafeArea(
+                content=bg_wrap(
+                    ft.Column(
+                        [title, report_list, report_buttons_row],
+                        alignment=ft.MainAxisAlignment.CENTER,
+                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                        spacing=10,
+                        expand=True,
+                    ),
+                    padding=ft.Padding(16, 16, 16, 16),
+                ),
+                expand=True,
             )
         )
         page.update()
