@@ -2,3 +2,4 @@ flet==0.86.5
 openpyxl
 reportlab
 certifi
+requests
