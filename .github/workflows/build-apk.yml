@@ -1,40 +1,59 @@
 name: Build APK
+
+# This workflow builds an Android APK from the Flet app in this repo
+# and makes it downloadable from the "Actions" tab.
+#
+# HOW TO USE:
+# 1. Put this file at: .github/workflows/build-apk.yml  in your repo
+#    (create the .github/workflows/ folders if they don't exist).
+# 2. Make sure requirements.txt (flet, requests) is at the repo root.
+# 3. Push to the "main" branch, OR go to the "Actions" tab on GitHub
+#    and run it manually ("Run workflow" button).
+# 4. When it finishes (green check), open that run and scroll down to
+#    "Artifacts" -> download "math-app-apk" -> unzip -> install the .apk
+#    on your phone.
+
 on:
   push:
-    branches: [ "main" ]
-  workflow_dispatch:
+    branches: [ main ]
+  workflow_dispatch: # lets you click "Run workflow" manually on GitHub
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Code
+      - name: Checkout code
         uses: actions/checkout@v4
-      - name: Set up Python
+
+      - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-      - name: Set up Java (required by Flutter/Android build)
+          python-version: '3.12'
+
+      - name: Setup Java JDK
         uses: actions/setup-java@v4
         with:
-          distribution: "temurin"
-          java-version: "17"
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: "stable"
-      - name: Install Dependencies
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-      - name: Verify Flet Version
-        run: |
-          flet --version
-          pip show flet
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.3'
+          channel: 'stable'
+
       - name: Build APK
         run: |
-          flet build apk --verbose --project "Iham's Math" --product "Iham's Math"
-      - name: Upload APK Artifact
+          flutter config --no-analytics
+          flet build apk --verbose
+
+      - name: Upload APK as artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ihams-math-apk
+          name: math-app-apk
           path: build/apk/*.apk
